@@ -687,6 +687,87 @@ def read_tracking_cache(raw, fmt, segments):
     return analysis
 
 
+def _rect_kredibel(fc):
+    """Rect hanya dipercaya sebagai kotak webcam kalau jauh lebih besar dari
+    wajah. Pada facecam tanpa bingkai (potongan siluet), _facecam_rect bisa
+    "menemukan" kotak rapat seukuran wajah — itu bukan kotak webcam."""
+    r = fc.get("rect")
+    if not r:
+        return False
+    rw, rh = r[2] - r[0], r[3] - r[1]
+    return rw >= 2.0 * (fc.get("w") or 0) and rh >= 2.0 * (fc.get("h") or 0)
+
+
+def _facecam_consensus(analyses):
+    """Satu facecam konsensus untuk satu video sumber dari beberapa analisis klip.
+
+    Facecam adalah overlay diam yang sama sepanjang video, jadi hasil deteksi
+    per klip hanyalah sampel berbeda dari objek yang sama. Geometri diambil dari
+    kandidat terbaik (presence tertinggi, seri: sampel terbanyak); rect diambil
+    dari kandidat rect-kredibel terbaik, kalau ada.
+    """
+    cands = []  # (presence, samples, facecam)
+    for a in analyses:
+        if not isinstance(a, dict):
+            continue
+        support = a.get("samples") or 0
+        fcs = [a.get("facecam")] + [r.get("facecam") for r in a.get("facecams") or []]
+        for fc in fcs:
+            if isinstance(fc, dict):
+                cands.append((fc.get("presence") or 0, support, fc))
+    if not cands:
+        return None
+    cands.sort(key=lambda t: (t[0], t[1]), reverse=True)
+    base = json.loads(json.dumps(cands[0][2]))
+    base["rect"] = None
+    for _, _, fc in cands:
+        if _rect_kredibel(fc):
+            base["rect"] = list(fc["rect"])
+            break
+    return base
+
+
+def _session_facecam_merge(sid, s, c, analysis):
+    """Samakan facecam semua klip dalam satu sesi (satu video sumber).
+
+    Analisis berjalan per klip, jadi satu klip bisa menemukan kotak webcam
+    sementara klip lain tidak (atau menemukan kotak sempit yang salah) —
+    framing facecam antar-klip pun berbeda. Di sini facecam konsensus sesi
+    (dari analisis klip ini + cache klip lain dalam sesi yang sama)
+    diterapkan ke facecam utama dan semua segmen klip ini. Tanpa konsensus,
+    analisis dikembalikan apa adanya.
+    """
+    if not isinstance(analysis, dict):
+        return analysis
+    analyses = [analysis]
+    try:
+        rows = db.all_("SELECT clip_id, path FROM crop_tracks WHERE clip_id IN "
+                       "(SELECT id FROM clips WHERE session_id=?)", (sid,))
+        siblings = {cl["id"]: cl for cl in db.all_("SELECT * FROM clips WHERE session_id=?", (sid,))}
+        for r in rows:
+            if r["clip_id"] == c["id"]:
+                continue
+            cl = siblings.get(r["clip_id"])
+            if cl is None:
+                continue
+            other = read_tracking_cache(r["path"], cl["format"], clip_segments(cl, s.get("duration_s")))
+            if other:
+                analyses.append(other)
+    except Exception:  # noqa: BLE001  konsensus best-effort; gagal baca cache tidak boleh menggagalkan render
+        pass
+    consensus = _facecam_consensus(analyses)
+    if consensus is None:
+        return analysis
+    out = dict(analysis)
+    out["facecam"] = json.loads(json.dumps(consensus))
+    if isinstance(analysis.get("facecams"), list):
+        out["facecams"] = [
+            {**r, "facecam": json.loads(json.dumps(consensus))} if isinstance(r, dict) else r
+            for r in analysis["facecams"]
+        ]
+    return out
+
+
 def _analysis(sid, s, c, src, job, on_progress=None):
     """Ambil analisis wajah dari cache, atau hitung (status klip: tracking)."""
     timeline = clip_segments(c, s.get("duration_s"))
@@ -697,13 +778,14 @@ def _analysis(sid, s, c, src, job, on_progress=None):
         if row and current and clip_segments(current, s.get("duration_s")) == timeline:
             cached = read_tracking_cache(row["path"], c["format"], timeline)
             if cached is not None:
-                return cached
+                return _session_facecam_merge(sid, s, c, cached)
     db.update("clips", c["id"], {"status": "tracking"})
     emit(sid, "clip", id=c["id"], status="tracking")
     t0 = time.time()
     a = compute_analysis(sid, s, c, src, job, on_progress)
     if a is None:
         return None
+    a = _session_facecam_merge(sid, s, c, a)
     with db.conn() as conn:
         conn.execute("BEGIN IMMEDIATE")
         current = db.one("SELECT * FROM clips WHERE id=?", (c["id"],))
