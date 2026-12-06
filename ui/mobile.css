@@ -1,0 +1,299 @@
+/* ============================================================
+   Klipku — tampilan KHUSUS mobile v3 (lapisan tambahan saat deploy VPS)
+   Dimuat SETELAH style.css. Dua lapis pekerjaan:
+   (1) Restyle "SaaS minimalis biru": palet aplikasi digerakkan CSS
+       variables per tema, jadi cukup menimpa variabel + beberapa
+       komponen yang warnanya dikunci (gradasi amber) di style.css.
+       Satu sentuhan pattern biru: pita titik halus di puncak area
+       konten (main::before) — tidak di tempat lain.
+   (2) Semua perbaikan fungsional v2 dipertahankan kata per kata:
+       keyrow wrap, target sentuh >=44px, font input 16px,
+       nol overflow horizontal, action bar sticky.
+   ============================================================ */
+
+/* ---------- (1a) Palet per tema: biru SaaS ---------- */
+/* Tema gelap (default :root) -> navy slate + aksen biru */
+:root,
+html[data-theme="dark"] {
+  --bg: #0a1120;
+  --side-bg: #0c1526;
+  --glass: #101a2e;
+  --glass-2: #17253f;
+  --glass-hover: #1d2f4f;
+  --glass-strong: #0c1526;
+  --glass-input: #0a1424;
+  --input-focus: #0e1a30;
+  --tint: rgba(96, 165, 250, 0.06);
+  --tint-2: rgba(96, 165, 250, 0.12);
+  --line: rgba(148, 163, 184, 0.16);
+  --line-2: rgba(148, 163, 184, 0.32);
+  --shadow: 0 10px 28px rgba(2, 6, 16, 0.35);
+  --text: #d7e1ee;
+  --text-strong: #f5f9ff;
+  --muted: #8ea2ba;
+  --faint: #61748e;
+  --accent: #3b82f6;
+  --accent-2: #60a5fa;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --teal: #38bdf8;
+  --teal-soft: rgba(56, 189, 248, 0.13);
+  --r-panel: 16px;
+  --r-ctl: 10px;
+  --pattern-dot: rgba(96, 165, 250, 0.16);
+  --pattern-wash: rgba(59, 130, 246, 0.10);
+}
+
+/* Tema Liquid Glass: cukup geser aksen ke biru */
+html[data-theme="glass"] {
+  --accent: #60a5fa;
+  --accent-2: #93c5fd;
+  --accent-soft: rgba(96, 165, 250, 0.18);
+  --teal: #38bdf8;
+  --teal-soft: rgba(56, 189, 248, 0.13);
+  --r-panel: 16px;
+  --r-ctl: 10px;
+  --pattern-dot: rgba(96, 165, 250, 0.14);
+  --pattern-wash: rgba(59, 130, 246, 0.08);
+}
+
+/* Tema terang: SaaS penuh — latar kebiruan terang, kartu putih, slate */
+html[data-theme="light"] {
+  --bg: #f5f7fc;
+  --side-bg: #ffffff;
+  --glass: #ffffff;
+  --glass-2: #edf1f8;
+  --glass-hover: #e3eaf5;
+  --glass-strong: #ffffff;
+  --glass-input: #f8fafd;
+  --input-focus: #ffffff;
+  --tint: rgba(37, 99, 235, 0.05);
+  --tint-2: rgba(37, 99, 235, 0.10);
+  --line: #e2e8f0;
+  --line-2: #c3cede;
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 24px 48px rgba(15, 23, 42, 0.13);
+  --text: #1e293b;
+  --text-strong: #0f172a;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --accent: #2563eb;
+  --accent-2: #3b82f6;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(37, 99, 235, 0.10);
+  --teal: #2563eb;
+  --teal-soft: rgba(37, 99, 235, 0.10);
+  --r-panel: 16px;
+  --r-ctl: 10px;
+  --pattern-dot: rgba(37, 99, 235, 0.14);
+  --pattern-wash: rgba(37, 99, 235, 0.07);
+}
+
+/* ---------- (1b) Satu-satunya pattern: pita titik biru di puncak konten ---------- */
+main::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 170px;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(var(--pattern-dot, rgba(96, 165, 250, 0.15)) 1.2px, transparent 1.3px),
+    linear-gradient(180deg, var(--pattern-wash, rgba(59, 130, 246, 0.09)), rgba(59, 130, 246, 0));
+  background-size: 22px 22px, 100% 100%;
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 98%);
+  mask-image: linear-gradient(180deg, #000 45%, transparent 98%);
+}
+.view { position: relative; z-index: 1; }
+
+/* ---------- (1c) Komponen yang warnanya dikunci amber di style.css ---------- */
+button.primary {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(37, 99, 235, 0.30);
+}
+button.primary:not(:disabled):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 26px rgba(37, 99, 235, 0.38);
+}
+.meter span { background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%); }
+.source.over { border-color: rgba(59, 130, 246, 0.6); background: rgba(59, 130, 246, 0.08); }
+.multilink-pill { border-color: rgba(59, 130, 246, 0.4); }
+.model-chips button.on { border-color: rgba(59, 130, 246, 0.55); }
+html[data-theme="light"] .model-chips button { background: var(--glass-2); }
+html[data-theme="light"] .model-chips button.on { background: var(--accent-soft); color: var(--accent); }
+.support-btn { background: var(--accent-soft); border-color: var(--line); color: var(--text); }
+.support-btn svg { fill: rgba(59, 130, 246, 0.25); stroke: var(--accent); }
+.support-btn:hover { background: var(--accent-soft); border-color: var(--line-2); }
+html[data-theme="light"] .support-btn {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: var(--line);
+  color: var(--text);
+}
+.dur-pill { color: var(--accent-2); background: var(--accent-soft); border-color: var(--line-2); }
+html[data-theme="light"] .dur-pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(37, 99, 235, 0.35);
+}
+.seg-item.now { border-color: rgba(59, 130, 246, 0.55); background: rgba(59, 130, 246, 0.08); }
+.seg-idx { color: var(--accent-2); }
+.words input.edited { border-color: rgba(59, 130, 246, 0.6); }
+.words input.now { border-color: rgba(59, 130, 246, 0.45); }
+.crop-box.fc { background: rgba(59, 130, 246, 0.14); }
+.tl-cut { border-color: rgba(59, 130, 246, 0.4); }
+.tl-cut:hover { border-color: rgba(59, 130, 246, 0.65); }
+html[data-theme="light"] .tl-cut { color: var(--accent); border-color: rgba(37, 99, 235, 0.45); }
+.tl-seg {
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.30) 0%, rgba(59, 130, 246, 0.15) 100%);
+  border-color: rgba(96, 165, 250, 0.72);
+}
+.tl-seg:hover {
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.38) 0%, rgba(59, 130, 246, 0.20) 100%);
+  border-color: var(--accent);
+}
+.tl-seg.active {
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.45) 0%, rgba(59, 130, 246, 0.24) 100%);
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25), 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+html[data-theme="light"] .tl-seg {
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.28) 0%, rgba(37, 99, 235, 0.16) 100%);
+  border-color: #2563eb;
+}
+html[data-theme="light"] .tl-seg.active {
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.42) 0%, rgba(37, 99, 235, 0.24) 100%);
+  border-color: #1d4ed8;
+}
+/* Kartu format terpilih (Buat klip langkah 2) */
+.formats button.on {
+  background: linear-gradient(160deg, rgba(59, 130, 246, 0.22) 0%, rgba(13, 21, 38, 0.88) 100%);
+  border-color: rgba(96, 165, 250, 0.55);
+  box-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.35), 0 12px 28px rgba(2, 6, 16, 0.35);
+}
+html[data-theme="light"] .formats button.on {
+  background: linear-gradient(160deg, rgba(37, 99, 235, 0.12) 0%, #ffffff 100%);
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.12);
+}
+.sup-saweria .sup-icon { background: rgba(59, 130, 246, 0.16); }
+
+/* ---------- (2) Lapisan mobile: fungsional v2 + poles SaaS ---------- */
+/* Semua lebar: cegah halaman melebar melewati layar */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, video, canvas { max-width: 100%; }
+
+@media (max-width: 900px) {
+  /* Latar orbs dekoratif dimatikan di HP: hemat GPU & baterai */
+  .ambient-bg { display: none !important; }
+
+  /* Napas konten: panel tidak menempel ke tepi layar */
+  .view { max-width: 100% !important; padding: 16px 14px 34px !important; }
+  .panel { padding: 16px !important; }
+
+  /* Hierarki judul lebih tegas ala SaaS */
+  h1 { font-size: 24px; letter-spacing: -0.02em; }
+  h2 { font-size: 15px; }
+
+  /* Lencana nomor langkah: chip biru lembut */
+  .num { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+
+  /* Tab bar ala segmented control SaaS */
+  .tab-bar { background: var(--glass-2); border-color: var(--line); }
+
+  /* Focus ring biru lembut pada kolom isian */
+  input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* Grid multi-kolom desktop -> 1 kolom di HP (jaring pengaman
+     untuk HP lebar / mode landscape; portrait sudah bertumpuk) */
+  .create-grid, .grid2, .grid3 {
+    grid-template-columns: 1fr !important;
+  }
+  .create-left, .create-right, .ed-left {
+    width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+  }
+
+  /* === PERBAIKAN INTI v2: baris API key di Pengaturan ===
+     Bawaan: grid 5 kolom desktop (170px 1fr auto auto 110px) —
+     di HP kolom input terjepit jadi celah sempit & tombol Simpan
+     terpotong keluar panel. Diubah jadi alur bungkus:
+     label+link di baris pertama, input LEBAR PENUH di baris kedua,
+     tombol Simpan rata kanan di baris ketiga. */
+  .keyrow {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 8px;
+  }
+  .keyrow input {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    order: 5;
+    min-height: 46px;
+  }
+  .keyrow button {
+    order: 6;
+    margin-left: auto;
+    min-height: 42px;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  /* Tombol pemilih file: teks tidak boleh patah dua baris */
+  #pick, #ck-pick { white-space: nowrap; flex: none; }
+
+  /* Area tempel link: lebih tinggi, enak untuk tempel & edit */
+  .source textarea { min-height: 96px; }
+
+  /* Target sentuh ramah jempol */
+  button, .tab-btn, input, select, textarea { min-height: 44px; }
+  .ghost.xs, .ghost.sm { min-height: 38px; }
+  /* 16px mencegah auto-zoom iOS saat fokus ke kolom isian */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* Tab Pengaturan: sedikit lebih ramping supaya tab kedua
+     tidak terpotong menggantung */
+  .tab-btn { padding: 8px 10px; font-size: 13.5px; }
+
+  /* Galeri klip (History terisi): 2 kolom pas di layar HP */
+  .gallery { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+
+  /* === Item History: chip status + tombol Hapus dibungkus ke baris
+     kedua. Bawaan flex sebaris (thumb 45px + meta + chip nowrap +
+     tombol) totalnya lebih lebar dari kartu di 390px — meta terjepit
+     sampai teksnya bertumpuk dan tombol keluar dari kartu. === */
+  .item { flex-wrap: wrap; row-gap: 10px; }
+  .item .meta { flex: 1 1 120px; min-width: 0; }
+  .item .st { order: 3; }
+  .item > button { order: 4; margin-left: auto; }
+
+  /* Bilah aksi menempel di bawah, aman dari home-bar;
+     tombol primer jadi lebar penuh di bawah status kesiapan */
+  .actionbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+    flex-wrap: wrap;
+    row-gap: 10px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .actionbar .ready { flex: 1 1 100%; order: 1; }
+  .actionbar .primary { flex: 1 1 100%; order: 2; min-height: 48px; }
+
+  /* Panggung editor & pratinjau: lebar penuh */
+  .stage, .crop-wrap { width: 100% !important; height: auto !important; }
+  .stage video { width: 100% !important; height: auto !important; }
+}
+
+/* ============ Layar lebar: pengingat versi khusus HP ============ */
+@media (min-width: 901px) {
+  body::before {
+    content: "Klipku versi ini dikhususkan untuk tampilan HP — buka alamat ini di ponselmu untuk tampilan terbaik.";
+    position: fixed; top: 0; left: 0; right: 0; z-index: 999;
+    background: #2563eb; color: #ffffff;
+    font: 600 13px/1.45 system-ui, sans-serif;
+    text-align: center; padding: 8px 12px;
+  }
+}

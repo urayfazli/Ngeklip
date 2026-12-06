@@ -21,7 +21,7 @@ import config  # noqa: E402
 import server  # noqa: E402
 
 app = FastAPI(lifespan=server.app.router.lifespan_context, docs_url=None, redoc_url=None, openapi_url=None)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "15.233.39.154"])
 UPLOADS = config.DATA / "uploads"
 
 
