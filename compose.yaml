@@ -4,11 +4,12 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "${KLIPKU_PORT:-8765}:8765"
+      - "127.0.0.1:8766:8765"
     environment:
       - KLIPKU_GROQ_API_KEY
       - KLIPKU_GEMINI_API_KEY
       - KLIPKU_OPENROUTER_API_KEY
+      - KLIPKU_ZERNIO_API_KEY
     volumes:
       - klipku-data:/data
 

@@ -8,7 +8,7 @@ from tempfile import mkdtemp
 from urllib.parse import unquote
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -19,6 +19,7 @@ os.environ["KLIPKU_TOKEN"] = secrets.token_urlsafe(32)
 
 import config  # noqa: E402
 import server  # noqa: E402
+import zernio  # noqa: E402
 
 app = FastAPI(lifespan=server.app.router.lifespan_context, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "15.233.39.154", "ngeklip.urayfazli.site"])
@@ -93,6 +94,19 @@ async def upload(
     finally:
         if not keep:
             shutil.rmtree(directory)
+
+
+@app.get("/pub/{token}")
+def pub_file(token: str):
+    """Sajikan satu file klip lewat token acak sementara (untuk diambil Zernio).
+
+    Tanpa token aplikasi: keamanannya token acak 43 karakter, satu token =
+    satu file di folder output, kedaluwarsa maks 60 menit. Route ini juga
+    dibebaskan dari gerbang login oleh Caddy (handle /pub/*)."""
+    path = zernio.resolve_pub_token(token)
+    if path is None:
+        raise HTTPException(404, "tautan tidak ditemukan atau kedaluwarsa")
+    return FileResponse(path, media_type="video/mp4")
 
 
 app.mount("/api", server.app)

@@ -33,6 +33,7 @@ ytdlp_update.activate()  # harus sebelum yt_dlp di-import di mana pun
 
 import db  # noqa: E402
 import keys  # noqa: E402
+import zernio  # noqa: E402
 import pipeline  # noqa: E402
 import styles  # noqa: E402
 from variants import Format, Resolution, router as export_router  # noqa: E402
@@ -160,7 +161,8 @@ def get_settings():
     st["watermark_image"] = pipeline.WATERMARK_IMG.exists()
     st["cookies_file"] = fetch.cookies_file_info(COOKIES_FILE)
     st["whisper"] = whisper_local.status()
-    return {"settings": st, "keys": keys.status(PROVIDERS), "providers": PROVIDERS}
+    return {"settings": st, "keys": keys.status(PROVIDERS), "providers": PROVIDERS,
+            "zernio_key_set": bool(keys.get("zernio"))}
 
 
 @app.put("/settings")
@@ -213,10 +215,110 @@ class KeyIn(BaseModel):
 
 @app.put("/settings/keys/{provider}")
 def put_key(provider: str, body: KeyIn):
-    if provider not in PROVIDERS:
+    if provider not in PROVIDERS and provider != "zernio":
         raise HTTPException(404, "provider tidak dikenal")
     keys.set_(provider, body.key)
-    return {"ok": True, "keys": keys.status(PROVIDERS)}
+    return {"ok": True, "keys": keys.status(PROVIDERS), "zernio_key_set": bool(keys.get("zernio"))}
+
+# ---------- publish (Zernio) ----------
+
+class PublishIn(BaseModel):
+    clip_id: str | None = None
+    session_id: str | None = None
+    file: str | None = None
+    caption: str = ""
+    platforms: list[str] = ["tiktok"]
+    youtube_title: str | None = None
+    tiktok_draft: bool = False
+
+
+@app.post("/publish/zernio/link")
+def zernio_link(body: PublishIn):
+    """Buat tautan publik sementara (maks 60 menit) untuk satu file klip."""
+    path = zernio.resolve_clip(body)
+    url, expires = zernio.pub_url(path)
+    return {"url": url, "expires_at": expires}
+
+
+@app.post("/publish/zernio")
+def zernio_publish(body: PublishIn):
+    key = keys.get("zernio")
+    if not key:
+        raise HTTPException(400, "API key Zernio belum diisi — isi dulu di Pengaturan → Publish (Zernio).")
+    plats = [p for p in dict.fromkeys(body.platforms or []) if p in ("tiktok", "youtube")]
+    if not plats:
+        raise HTTPException(400, "Pilih minimal satu platform (TikTok / YouTube).")
+    path = zernio.resolve_clip(body)
+    connected = {}
+    for a in zernio.accounts(key):
+        if a.get("isActive"):
+            connected.setdefault(a.get("platform"), a)
+    targets = []
+    for p in plats:
+        acc = connected.get(p)
+        if not acc:
+            label = "TikTok" if p == "tiktok" else "YouTube"
+            raise HTTPException(400, f"Akun {label} belum terhubung di Zernio — hubungkan dulu di dashboard Zernio.")
+        targets.append({"platform": p, "accountId": acc["_id"]})
+    url, expires = zernio.pub_url(path)
+    caption = (body.caption or "").strip()
+    payload = {
+        "content": caption,
+        "platforms": targets,
+        "mediaItems": [{"type": "video", "url": url}],
+        "publishNow": True,
+    }
+    if "tiktok" in plats:
+        settings = {
+            "allowComment": True,
+            "allowDuet": False,
+            "allowStitch": False,
+            "commercialContentType": "none",
+            "contentPreviewConfirmed": True,
+            "expressConsentGiven": True,
+        }
+        if body.tiktok_draft:
+            settings["draft"] = True
+        else:
+            settings["privacyLevel"] = "PUBLIC_TO_EVERYONE"
+        payload["tiktokSettings"] = settings
+    if "youtube" in plats:
+        payload["title"] = (body.youtube_title or "").strip() or caption[:100] or path.stem
+    data = zernio.create_post(key, payload)
+    post = data.get("post") or data
+    return {
+        "post_id": post.get("_id") or post.get("id"),
+        "status": post.get("status") or "publishing",
+        "media_url": url,
+        "media_url_expires_at": expires,
+    }
+
+
+@app.get("/publish/zernio/status/{post_id}")
+def zernio_status(post_id: str):
+    key = keys.get("zernio")
+    if not key:
+        raise HTTPException(400, "API key Zernio belum diisi — isi dulu di Pengaturan → Publish (Zernio).")
+    post = zernio.get_post(key, post_id)
+    plats = []
+    for p in post.get("platforms") or []:
+        acc = p.get("accountId") if isinstance(p.get("accountId"), dict) else {}
+        url = None
+        for k in ("platformPostUrl", "postUrl", "platformUrl", "url"):
+            if p.get(k):
+                url = p[k]
+                break
+        err = p.get("errorMessage") or p.get("error")
+        plats.append({
+            "platform": p.get("platform"),
+            "account": acc.get("username"),
+            "status": p.get("status"),
+            "url": url,
+            "error": err if isinstance(err, str) else (str(err) if err else None),
+            "is_draft": bool(p.get("isDraft")),
+        })
+    return {"post_id": post.get("_id") or post_id, "status": post.get("status"), "platforms": plats}
+
 
 
 class CookiesIn(BaseModel):

@@ -187,6 +187,11 @@ h2 { font-size: 14.5px; margin: 0 0 12px; color: var(--text-strong); display: fl
 h3 { font-size: 13px; margin: 16px 0 4px; color: var(--text); }
 b { font-weight: 600; }
 .hidden { display: none !important; }
+
+/* Publish via Zernio */
+.pub-opts { display: flex; gap: 18px; flex-wrap: wrap; margin: 12px 0; }
+.pub-status { margin-top: 10px; font-size: 13.5px; overflow-wrap: anywhere; }
+#publish-modal textarea, #publish-modal input[type="text"] { width: 100%; box-sizing: border-box; }
 .hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; }
 .err { color: var(--bad); margin: 12px 0 0; white-space: pre-wrap; }
 .ok { color: var(--ok); }

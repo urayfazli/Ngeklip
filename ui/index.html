@@ -600,6 +600,17 @@
         <div id="keys"></div>
       </div>
       <div class="panel">
+        <h2>Publish (Zernio)</h2>
+        <p class="hint">Publish klip hasil render ke TikTok / YouTube lewat <b>Zernio</b>. Isi API key di sini, lalu pakai tombol <b>Publish</b> pada tiap klip. <a href="https://zernio.com" target="_blank" rel="noopener">ambil key</a></p>
+        <div class="keyrow">
+          <span>Zernio</span>
+          <input type="password" id="zernio-key" placeholder="tempel API key" autocomplete="off">
+          <button class="ghost sm" id="zernio-save" type="button">Simpan</button>
+          <span class="st hint" id="zernio-status">kosong</span>
+        </div>
+        <p class="hint hidden" id="zernio-web-note">Key yang dimasukkan di sini berlaku sampai container dimulai ulang.</p>
+      </div>
+      <div class="panel">
         <h2>Transkrip</h2>
         <div class="grid2">
           <div>
@@ -854,6 +865,33 @@
         <button type="button" class="ghost" id="um-later">Nanti aja</button>
         <button type="button" class="primary" id="um-action">Update cepat</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Publish via Zernio -->
+<div id="publish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pub-title">
+  <div class="modal-card">
+    <div class="row between">
+      <h2 id="pub-title">Publish klip</h2>
+      <button type="button" class="ghost xs" id="pub-close" aria-label="Tutup">✕</button>
+    </div>
+    <label class="lbl" for="pub-caption">Caption</label>
+    <textarea id="pub-caption" rows="3"></textarea>
+    <div class="pub-opts">
+      <label class="switch"><input type="checkbox" id="pub-tiktok" checked><span class="sw"></span>TikTok</label>
+      <label class="switch"><input type="checkbox" id="pub-youtube"><span class="sw"></span>YouTube</label>
+    </div>
+    <div id="pub-yt-wrap" class="hidden">
+      <label class="lbl" for="pub-yt-title">Judul YouTube</label>
+      <input id="pub-yt-title" type="text">
+    </div>
+    <label class="switch"><input type="checkbox" id="pub-draft"><span class="sw"></span>Kirim sebagai draf TikTok</label>
+    <p class="hint">Draf masuk ke inbox TikTok (tidak langsung tayang). Tanpa draf, video TikTok langsung tayang publik.</p>
+    <div id="pub-status" class="pub-status" aria-live="polite"></div>
+    <div class="um-foot">
+      <button type="button" class="ghost" id="pub-cancel">Batal</button>
+      <button type="button" class="primary" id="pub-go">Publish</button>
     </div>
   </div>
 </div>

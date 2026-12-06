@@ -497,6 +497,7 @@ function clipCard(c, running) {
     el('div', { class: 'actions' },
       el('button', { class: 'primary sm', disabled: running, onclick: () => openEditor(c.id) }, 'Edit'),
       c.output_path && isWeb ? el('a', { class: 'ghost sm', href: media(`/clips/${c.id}/video`), download: c.output_path.split('/').pop() }, 'Unduh MP4') : null,
+      c.output_path && isWeb ? el('button', { class: 'ghost sm', disabled: running, onclick: () => openPublish(c) }, 'Publish') : null,
       c.output_path && !isWeb ? el('button', { class: 'ghost sm', onclick: () => K.showItem(c.output_path) }, 'Tampilkan file') : null,
       c.status === 'failed' ? el('button', { class: 'ghost sm', disabled: running, onclick: () => rerenderClip(c) }, 'Render ulang') : null));
 }
@@ -508,6 +509,82 @@ async function rerenderClip(c) {
     scheduleRender();
   } catch (e) { toast(e.message, true); }
 }
+
+// ---------- publish via Zernio ----------
+
+let PUB = { clip: null, timer: null };
+
+function openPublish(c) {
+  PUB.clip = c;
+  $('pub-title').textContent = `Publish klip #${c.rank}`;
+  $('pub-caption').value = c.hook_title || '';
+  $('pub-tiktok').checked = true;
+  $('pub-youtube').checked = false;
+  $('pub-yt-title').value = c.hook_title || '';
+  $('pub-yt-wrap').classList.add('hidden');
+  $('pub-draft').checked = false;
+  $('pub-status').innerHTML = '';
+  $('pub-go').disabled = false;
+  $('publish-modal').classList.remove('hidden');
+}
+
+function closePublish() {
+  if (PUB.timer) { clearInterval(PUB.timer); PUB.timer = null; }
+  $('publish-modal').classList.add('hidden');
+}
+
+async function doPublish() {
+  const c = PUB.clip;
+  if (!c) return;
+  const platforms = [];
+  if ($('pub-tiktok').checked) platforms.push('tiktok');
+  if ($('pub-youtube').checked) platforms.push('youtube');
+  const status = $('pub-status');
+  if (!platforms.length) { status.innerHTML = '<span class="state-err">Pilih minimal satu platform.</span>'; return; }
+  $('pub-go').disabled = true;
+  status.textContent = 'Mengirim ke Zernio…';
+  let r;
+  try {
+    r = await api('/publish/zernio', { method: 'POST', body: {
+      clip_id: c.id,
+      caption: $('pub-caption').value,
+      platforms,
+      youtube_title: $('pub-yt-title').value,
+      tiktok_draft: $('pub-draft').checked,
+    } });
+  } catch (e) {
+    $('pub-go').disabled = false;
+    status.innerHTML = '';
+    status.append(el('span', { class: 'state-err' }, e.message));
+    return;
+  }
+  status.textContent = 'Terkirim ke Zernio. Menunggu proses publish…';
+  let tries = 0;
+  PUB.timer = setInterval(async () => {
+    tries++;
+    let s;
+    try { s = await api(`/publish/zernio/status/${r.post_id}`); } catch { return; }
+    const box = $('pub-status');
+    box.innerHTML = '';
+    const lines = (s.platforms || []).map((p) => {
+      const name = p.platform === 'tiktok' ? 'TikTok' : 'YouTube';
+      if (p.url) return el('div', {}, `${name}: `, el('a', { href: p.url, target: '_blank', rel: 'noopener' }, p.url));
+      if (p.status === 'failed') return el('div', {}, `${name}: `, el('span', { class: 'state-err' }, `gagal${p.error ? ' — ' + p.error : ''}`));
+      if (p.is_draft && (p.status === 'published' || s.status === 'published')) return el('div', {}, `${name}: terkirim sebagai draf (cek inbox TikTok).`);
+      return el('div', {}, `${name}: ${p.status || 'memproses'}…`);
+    });
+    if (lines.length) lines.forEach((l) => box.append(l));
+    else box.textContent = `Status: ${s.status || 'memproses'}…`;
+    const done = s.status === 'published' || s.status === 'failed'
+      || ((s.platforms || []).length > 0 && (s.platforms || []).every((p) => p.url || p.status === 'failed' || (p.is_draft && p.status === 'published')));
+    if (done || tries > 40) {
+      clearInterval(PUB.timer); PUB.timer = null;
+      $('pub-go').disabled = false;
+      if (done && s.status !== 'failed') toast('Publish selesai.');
+    }
+  }, 3000);
+}
+
 
 function trackNote(c) {
   const tags = [];
@@ -667,6 +744,22 @@ async function loadSettings() {
         if (r.ok && $('provider').value === k) fetchProviderModels(k, true);
       } }, 'Tes'),
       stat));
+  }
+  const zk = $('zernio-key');
+  if (zk) {
+    const zs = $('zernio-status');
+    zs.textContent = st.zernio_key_set ? 'tersimpan' : 'kosong';
+    zs.className = `st ${st.zernio_key_set ? 'ok' : 'hint'}`;
+    if (isWeb) $('zernio-web-note').classList.remove('hidden');
+    $('zernio-save').onclick = async () => {
+      try {
+        const val = zk.value.trim();
+        await api('/settings/keys/zernio', { method: 'PUT', body: { key: val } });
+        toast(val ? 'Key Zernio disimpan.' : 'Key Zernio dihapus.');
+        zk.value = '';
+        await loadSettings();
+      } catch (e) { toast(e.message, true); }
+    };
   }
 }
 
@@ -2929,6 +3022,10 @@ $('app-up-cancel').onclick = cancelAppUpdateDownload;
 $('app-install-update').onclick = applyAppUpdateInstall;
 
 $('um-close').onclick = () => closeUpdateModal(false);
+$('pub-close').onclick = () => closePublish();
+$('pub-cancel').onclick = () => closePublish();
+$('pub-go').onclick = () => doPublish();
+$('pub-youtube').onchange = () => $('pub-yt-wrap').classList.toggle('hidden', !$('pub-youtube').checked);
 $('um-later').onclick = () => {
   const busy = APP_UP.dl && (APP_UP.dl.state === 'downloading' || APP_UP.dl.state === 'verifying');
   closeUpdateModal(!busy && Boolean(APP_UP.info && APP_UP.info.has_update));
