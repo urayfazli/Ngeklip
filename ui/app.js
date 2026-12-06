@@ -1,4 +1,4 @@
-// Klipku UI (tanpa framework).
+// Ngeklip UI (tanpa framework).
 const $ = (id) => document.getElementById(id);
 const isWeb = !window.klipku;
 const K = window.klipku || {
@@ -2552,14 +2552,14 @@ $('yt-update').onclick = async () => {
   try {
     const r = await api('/engine/update-ytdlp', { method: 'POST' });
     if (!r.updated) toast(`yt-dlp sudah versi terbaru (${r.latest}).`);
-    else if (confirm(`yt-dlp ${r.latest} terpasang. Buka ulang Klipku sekarang supaya dipakai?`)) K.relaunch();
-    else toast('Update berlaku setelah Klipku dibuka ulang.');
+    else if (confirm(`yt-dlp ${r.latest} terpasang. Buka ulang Ngeklip sekarang supaya dipakai?`)) K.relaunch();
+    else toast('Update berlaku setelah Ngeklip dibuka ulang.');
   } catch (e) { toast(e.message, true); }
   b.disabled = false; b.textContent = 'Update yt-dlp';
   loadYtdlp();
 };
 
-// ---------- Pengaturan: auto-update Klipku & Notifikasi Changelog ----------
+// ---------- Pengaturan: auto-update Ngeklip & Notifikasi Changelog ----------
 
 const APP_UP = { info: null, dl: null, timer: null, autoShown: false, pendingModal: false };
 
@@ -2601,7 +2601,7 @@ function renderReleaseNotes(md, container) {
   container.innerHTML = '';
   const raw = String(md || '').trim();
   if (!raw) {
-    container.append(el('p', { class: 'rn-p hint' }, 'Pembaruan fitur dan perbaikan stabilitas terbaru dari Klipku.'));
+    container.append(el('p', { class: 'rn-p hint' }, 'Pembaruan fitur dan perbaikan stabilitas terbaru dari Ngeklip.'));
     return;
   }
   const lines = raw.replace(/\r\n/g, '\n').split('\n');
@@ -2733,7 +2733,7 @@ function renderAppUpdate() {
   let barW = '0%';
   if (dl.state === 'downloading') {
     const prog = dl.total ? `${fmtSize(dl.bytes || 0)} / ${fmtSize(dl.total)}` : fmtSize(dl.bytes || 0);
-    statusMsg = `${isPatch ? 'Mengunduh update cepat' : 'Mengunduh Klipku'} v${dl.version} · ${prog}`;
+    statusMsg = `${isPatch ? 'Mengunduh update cepat' : 'Mengunduh Ngeklip'} v${dl.version} · ${prog}`;
     pctStr = `${Math.floor(dl.pct || 0)}%`;
     barW = `${dl.pct || 0}%`;
   } else if (dl.state === 'verifying') {
@@ -2743,7 +2743,7 @@ function renderAppUpdate() {
   } else if (ready) {
     statusMsg = dl.mode === 'patch'
       ? `Update cepat v${dl.version} terpasang (terverifikasi SHA256). Klik Restart sekarang untuk memakai versi baru.`
-      : `Klipku v${dl.version} siap dipasang (terverifikasi SHA256).`;
+      : `Ngeklip v${dl.version} siap dipasang (terverifikasi SHA256).`;
     statusCls = 'ok hint';
     pctStr = '100%';
     barW = '100%';
@@ -2767,15 +2767,15 @@ function renderAppUpdate() {
     $('um-badge').textContent = verLabel;
     $('um-date').textContent = fmtReleaseDate(info.published_at);
     $('um-title').textContent = hasUp
-      ? (info.name && info.name !== `v${info.latest}` ? info.name : `Pembaruan Klipku v${info.latest}`)
-      : (info.name || `Catatan Rilis Klipku v${info.current}`);
+      ? (info.name && info.name !== `v${info.latest}` ? info.name : `Pembaruan Ngeklip v${info.latest}`)
+      : (info.name || `Catatan Rilis Ngeklip v${info.current}`);
     const metaParts = [];
     if (hasUp) {
       metaParts.push(info.update_mode === 'patch' ? 'Update cepat (tanpa installer)' : 'Installer penuh');
       if (info.asset_size) metaParts.push(fmtSize(info.asset_size));
       metaParts.push('Terverifikasi SHA256');
     } else {
-      metaParts.push('Kamu sudah memakai versi terbaru Klipku.');
+      metaParts.push('Kamu sudah memakai versi terbaru Ngeklip.');
     }
     $('um-meta').textContent = metaParts.join(' · ');
 
@@ -2832,7 +2832,7 @@ async function pollAppUpdate() {
     } else if (APP_UP.dl.state === 'ready') {
       toast(APP_UP.dl.mode === 'patch'
         ? `Update cepat v${APP_UP.dl.version} siap! Klik "Restart sekarang" (tanpa installer).`
-        : `Klipku v${APP_UP.dl.version} selesai diunduh! Klik "Pasang & restart" untuk memperbarui.`);
+        : `Ngeklip v${APP_UP.dl.version} selesai diunduh! Klik "Pasang & restart" untuk memperbarui.`);
     } else if (APP_UP.dl.state === 'error') {
       toast(APP_UP.dl.error || 'Unduh update gagal.', true);
     }
@@ -2868,8 +2868,8 @@ async function checkAppUpdate(silent = false) {
         }
       }
     } else if (!silent) {
-      if (!r.latest) toast(`Klipku v${r.current}. ${r.message || ''}`);
-      else toast(`Klipku sudah versi terbaru (v${r.current}).`);
+      if (!r.latest) toast(`Ngeklip v${r.current}. ${r.message || ''}`);
+      else toast(`Ngeklip sudah versi terbaru (v${r.current}).`);
     }
   } catch (e) {
     if (!silent) {
@@ -2909,15 +2909,15 @@ async function cancelAppUpdateDownload() {
 async function applyAppUpdateInstall() {
   const dl = APP_UP.dl;
   if (!dl || !K) return;
-  if (ACTIVE_ID && !confirm('Sedang ada proses video berjalan. Tutup Klipku dan pasang update sekarang?')) return;
+  if (ACTIVE_ID && !confirm('Sedang ada proses video berjalan. Tutup Ngeklip dan pasang update sekarang?')) return;
   try {
     if (dl.mode === 'patch') {
-      toast(`Membuka ulang Klipku dengan v${dl.version}…`);
+      toast(`Membuka ulang Ngeklip dengan v${dl.version}…`);
       await K.relaunch();
       return;
     }
     if (!dl.installer_path || !K.installUpdate) return;
-    toast('Menutup Klipku dan menjalankan installer pembaruan…');
+    toast('Menutup Ngeklip dan menjalankan installer pembaruan…');
     await K.installUpdate(dl.installer_path);
   } catch (e) { toast(e.message, true); }
 }
@@ -3032,10 +3032,10 @@ function openSupportModal(gateMode = false) {
   WL.unlocked = !gateMode;
   clearInterval(WL.timer);
   $('wl-yt-handle').textContent = CREATOR.youtubeHandle;
-  $('wl-title').textContent = gateMode ? 'Selamat datang di Klipku' : 'Dukung Kreator Klipku';
+  $('wl-title').textContent = gateMode ? 'Selamat datang di Ngeklip' : 'Dukung Kreator Ngeklip';
   $('wl-desc').innerHTML = gateMode
     ? 'Aplikasi ini <b>100% gratis</b> untuk publik. Sebelum mulai bikin klip, yuk dukung pengembangannya dengan subscribe YouTube atau traktir seikhlasnya lewat Saweria.'
-    : 'Terima kasih sudah memakai <b>Klipku</b>! Dukunganmu lewat subscribe YouTube atau gift Saweria seikhlasnya bikin app ini terus mendapat update fitur baru.';
+    : 'Terima kasih sudah memakai <b>Ngeklip</b>! Dukunganmu lewat subscribe YouTube atau gift Saweria seikhlasnya bikin app ini terus mendapat update fitur baru.';
 
   const enter = $('wl-enter');
   const skip = $('wl-skip');
@@ -3072,7 +3072,7 @@ function markSupported(cardId, pillId) {
     clearInterval(WL.timer);
     const enter = $('wl-enter');
     enter.disabled = false;
-    enter.textContent = 'Terima kasih! Mulai Pakai Klipku →';
+    enter.textContent = 'Terima kasih! Mulai Pakai Ngeklip →';
     $('wl-skip').classList.add('hidden');
   }
 }
@@ -3128,7 +3128,7 @@ async function init() {
     $('web-keys-note').classList.remove('hidden');
   }
   try { B = await K.backendInfo(); } catch (e) { toast(e.message, true); return; }
-  if (!B) { toast('Mesin app gagal start. Tutup lalu buka lagi Klipku.', true); return; }
+  if (!B) { toast('Mesin app gagal start. Tutup lalu buka lagi Ngeklip.', true); return; }
   for (let i = 0; i < 60; i++) {
     try {
       const h = await api('/health');
@@ -3137,7 +3137,7 @@ async function init() {
       try {
         const prev = localStorage.getItem('klipku_last_seen_ver');
         if (prev && prev !== h.app) {
-          toast(`Klipku berhasil diperbarui ke v${h.app}! Cek detail perubahan di Pengaturan → Mesin & Update.`);
+          toast(`Ngeklip berhasil diperbarui ke v${h.app}! Cek detail perubahan di Pengaturan → Mesin & Update.`);
         }
         localStorage.setItem('klipku_last_seen_ver', h.app);
       } catch { /* abaikan */ }

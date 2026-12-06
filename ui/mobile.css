@@ -1,14 +1,18 @@
 /* ============================================================
-   Klipku — tampilan KHUSUS mobile v3 (lapisan tambahan saat deploy VPS)
-   Dimuat SETELAH style.css. Dua lapis pekerjaan:
-   (1) Restyle "SaaS minimalis biru": palet aplikasi digerakkan CSS
-       variables per tema, jadi cukup menimpa variabel + beberapa
+   Ngeklip — tampilan KHUSUS mobile v4 (lapisan tambahan saat deploy VPS)
+   Dimuat SETELAH style.css. Riwayat lapis pekerjaan:
+   (1) v3: Restyle "SaaS minimalis biru": palet aplikasi digerakkan
+       CSS variables per tema, jadi cukup menimpa variabel + beberapa
        komponen yang warnanya dikunci (gradasi amber) di style.css.
        Satu sentuhan pattern biru: pita titik halus di puncak area
        konten (main::before) — tidak di tempat lain.
-   (2) Semua perbaikan fungsional v2 dipertahankan kata per kata:
+   (2) v2/v3: perbaikan fungsional dipertahankan kata per kata:
        keyrow wrap, target sentuh >=44px, font input 16px,
        nol overflow horizontal, action bar sticky.
+   (3) v4: rail kiri -> BOTTOM BAR navigasi + brand bar tipis di
+       atas bertuliskan "Ngeklip"; section & kartu dirapikan
+       (tab bar membungkus 2x2, ritme panel seragam, toast naik
+       ke atas bottom bar). Blok v4 ada di bagian bawah file.
    ============================================================ */
 
 /* ---------- (1a) Palet per tema: biru SaaS ---------- */
@@ -290,10 +294,169 @@ img, video, canvas { max-width: 100%; }
 /* ============ Layar lebar: pengingat versi khusus HP ============ */
 @media (min-width: 901px) {
   body::before {
-    content: "Klipku versi ini dikhususkan untuk tampilan HP — buka alamat ini di ponselmu untuk tampilan terbaik.";
+    content: "Ngeklip versi ini dikhususkan untuk tampilan HP — buka alamat ini di ponselmu untuk tampilan terbaik.";
     position: fixed; top: 0; left: 0; right: 0; z-index: 999;
     background: #2563eb; color: #ffffff;
     font: 600 13px/1.45 system-ui, sans-serif;
     text-align: center; padding: 8px 12px;
   }
+}
+
+/* ============================================================
+   (3) v4 — BOTTOM BAR + BRAND BAR + PERAPIAN SECTION/KARTU
+   Semua aturan di dalam @media HP yang sama dengan lapis v2/v3,
+   ditulis SETELAH blok v3 supaya menang pada seri kasade yang sama.
+   Struktur DOM tidak diubah: nav.side dipakai ulang —
+   .brand ditarik jadi brand bar fixed di atas, tombol .nav jadi
+   item tab bar di bawah, .side-foot disembunyikan (lihat laporan),
+   #active-job jadi chip melayang di atas bottom bar.
+   ============================================================ */
+@media (max-width: 900px) {
+  :root { --tabbar-h: 62px; --brandbar-h: 54px; }
+
+  /* --- Bottom bar: nav.side jadi tab bar fixed di bawah --- */
+  .side {
+    position: fixed;
+    top: auto; left: 0; right: 0; bottom: 0;
+    width: 100%;
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 5px 8px env(safe-area-inset-bottom);
+    border-right: none;
+    border-top: 1px solid var(--line);
+    background: var(--glass-strong);
+    /* backdrop-filter dimatikan khusus pada strip ini: nilai blur
+       (tema glass) membuat .side jadi containing block sehingga
+       .brand/#active-job yang position:fixed akan menempel ke bar,
+       bukan ke viewport. Panel lain tetap blur. */
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 -10px 28px rgba(2, 6, 16, 0.22);
+  }
+
+  /* --- Brand bar: .brand ditarik keluar alur jadi bar atas --- */
+  .brand {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: var(--brandbar-h);
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--glass-strong);
+    border-bottom: 1px solid var(--line);
+    z-index: 30;
+  }
+  /* Wordmark lama adalah path SVG bertuliskan "klipku" (aset gambar,
+     tidak bisa diganti hurufnya) — disembunyikan, diganti teks. */
+  .brand-wordmark { display: none; }
+  .brand-mark-sm { display: block; width: 30px; height: 30px; }
+  .brand::after {
+    content: "Ngeklip";
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-strong);
+  }
+
+  /* --- Item bottom bar: ikon di atas, label kecil di bawah --- */
+  .side .nav {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px 4px;
+    border-radius: 12px;
+    min-height: 52px;
+    text-align: center;
+  }
+  .side .nav svg { width: 22px; height: 22px; }
+  .side .nav span {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+  }
+  .side .nav.on {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  /* Indikator aktif: pil biru kecil di sisi atas tombol */
+  .side .nav.on::before {
+    left: 50%;
+    top: 4px;
+    transform: translateX(-50%);
+    width: 20px;
+    height: 3px;
+    border-radius: 99px;
+    background: var(--accent);
+  }
+
+  /* --- Kaki rail tidak ikut ke bottom bar ---
+     theme-bar: ganti tema tetap ada di Pengaturan (kartu tema).
+     update-btn: pembaruan tetap bisa dari Pengaturan > Mesin &
+     Update + modal update otomatis. support-btn & ver: aksi/info
+     sekunder, tidak muat di tab bar 3 item. */
+  .side .side-foot { display: none; }
+
+  /* --- Chip progres pekerjaan: melayang di atas bottom bar --- */
+  .side .active-job {
+    position: fixed;
+    left: 12px; right: 12px;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
+    width: auto;
+    margin: 0;
+    z-index: 30;
+  }
+  .side .active-job .aj-title { display: -webkit-box; }
+  .side .active-job .aj-label { display: block; }
+
+  /* --- Ruang napas konten terhadap kedua bar --- */
+  main { padding-top: var(--brandbar-h); }
+  .view { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 30px) !important; }
+
+  /* Action bar sticky duduk DI ATAS bottom bar, tidak tertutup */
+  .actionbar {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
+    padding-bottom: 12px;
+  }
+
+  /* Toast naik ke atas bottom bar, lebar penuh */
+  .toast {
+    left: 14px;
+    right: 14px;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px);
+  }
+
+  /* --- Perapian section & kartu --- */
+  /* Tab bar Pengaturan/Editor: bungkus 2x2, semua tab terlihat,
+     tidak ada lagi geser horizontal / tab terpotong menggantung */
+  .tab-bar { flex-wrap: wrap; overflow-x: visible; }
+  .tab-btn {
+    flex: 1 1 44%;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  /* Ritme panel & grid seragam 14px */
+  .panel { margin-bottom: 14px; }
+  .create-grid { gap: 14px; }
+  .view-head { margin-bottom: 14px; }
+
+  /* Hint di baris judul panel turun jadi baris sendiri di HP:
+     tidak lagi terjepit di samping h2 sampai patah dua baris */
+  .panel .row.between.wrap > .hint { flex: 1 1 100%; }
+
+  /* Area tempel link sedikit lebih tinggi: placeholder 2 baris
+     tampil utuh tanpa terpotong penggulir internal */
+  .source textarea { min-height: 112px; }
 }
