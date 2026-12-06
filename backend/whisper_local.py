@@ -4,6 +4,7 @@ Model tidak ikut di installer (ukurannya ratusan MB sampai 1.6 GB). User mengund
 sekali dari Pengaturan; file model hanya data (bukan executable), disimpan di
 %APPDATA%\\Klipku\\models\\whisper-<nama>.
 """
+import gc
 import os
 import shutil
 import subprocess
@@ -140,36 +141,88 @@ def load_audio(src, job) -> np.ndarray:
     return np.frombuffer(p.stdout, np.int16).astype(np.float32) / 32768.0
 
 
+CHUNK_S = 20 * 60  # samakan dengan CHUNK_S di transcribe.py (jalur online)
+
+
+def _decode_span(src, start, dur, job) -> np.ndarray:
+    """Decode hanya rentang [start, start+dur) dari track audio pertama ke
+    float32 mono 16 kHz. Input seeking (-ss sebelum -i) membuat ffmpeg melompat
+    ke posisi itu tanpa membaca seluruh file; array hasil terbatas ~dur detik
+    (~77 MB float32 untuk 20 menit), berapa pun panjang videonya."""
+    p = subprocess.run(
+        [str(FFMPEG), "-hide_banner", "-loglevel", "error",
+         "-ss", f"{start:.3f}", "-t", f"{dur:.3f}",
+         "-i", str(src), "-map", "0:a:0", "-vn",
+         "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+        capture_output=True, creationflags=NO_WINDOW,
+    )
+    job.check()
+    if p.returncode != 0:
+        raise RuntimeError("Gagal membaca audio: " + p.stderr.decode("utf-8", "replace")[-300:])
+    return np.frombuffer(p.stdout, np.int16).astype(np.float32) / 32768.0
+
+
 def transcribe_offline(src, duration, name, language, job, emit) -> dict:
     if not installed(name):
         raise RuntimeError(f"Model offline '{MODELS[name]['label']}' belum diunduh. Buka Pengaturan > Transkrip.")
     emit("log", text="Memuat model transkrip offline...")
     model = _get_model(name)
-    audio = load_audio(src, job)
-    segs, info = model.transcribe(
-        audio,
-        language=language if language in ("id", "en") else None,
-        word_timestamps=True,
-        vad_filter=True,
-        beam_size=3,
-        condition_on_previous_text=False,
-    )
+    lang = language if language in ("id", "en") else None
+    total = float(duration or 0)
     words, segments = [], []
+    detected = None
     last = 0.0
-    for sg in segs:  # generator: transkrip berjalan saat diiterasi
+    start = 0.0
+    while True:
         job.check()
-        txt = (sg.text or "").strip()
-        if txt:
-            segments.append({"s": round(sg.start, 3), "e": round(sg.end, 3), "text": txt})
-        for w in sg.words or []:
-            t = (w.word or "").strip()
-            if t:
-                words.append({"t": t, "s": round(w.start, 3), "e": round(w.end, 3)})
-        if sg.end - last > 2 and duration:
-            last = sg.end
-            emit("progress", stage="transcribe", pct=round(min(99, sg.end * 100 / duration), 1),
-                 detail=f"Transkrip offline · {int(sg.end // 60)}:{int(sg.end % 60):02d} dari "
-                        f"{int(duration // 60)}:{int(duration % 60):02d}")
+        if total > 0:
+            span = min(CHUNK_S, total - start)
+            if span <= 0:
+                break
+        else:
+            span = float(CHUNK_S)
+        audio = _decode_span(src, start, span, job)
+        n_samples = int(audio.size)
+        if n_samples == 0:
+            del audio
+            break
+        segs, info = model.transcribe(
+            audio,
+            language=lang,
+            word_timestamps=True,
+            vad_filter=True,
+            beam_size=3,
+            condition_on_previous_text=False,
+        )
+        if detected is None and getattr(info, "language", None):
+            detected = info.language
+            if lang is None:
+                lang = detected  # kunci bahasa terdeteksi untuk potongan berikutnya
+        for sg in segs:  # generator: transkrip berjalan saat diiterasi
+            job.check()
+            a_s = start + sg.start
+            a_e = start + sg.end
+            txt = (sg.text or "").strip()
+            if txt:
+                segments.append({"s": round(a_s, 3), "e": round(a_e, 3), "text": txt})
+            for w in sg.words or []:
+                t = (w.word or "").strip()
+                if t:
+                    words.append({"t": t, "s": round(start + w.start, 3), "e": round(start + w.end, 3)})
+            if a_e - last > 2 and total:
+                last = a_e
+                emit("progress", stage="transcribe", pct=round(min(99, a_e * 100 / total), 1),
+                     detail=f"Transkrip offline · {int(a_e // 60)}:{int(a_e % 60):02d} dari "
+                            f"{int(total // 60)}:{int(total % 60):02d}")
+        del audio, segs
+        gc.collect()
+        start += CHUNK_S
+        if total > 0:
+            if start >= total:
+                break
+        elif n_samples < CHUNK_S * 16000:
+            break  # durasi tak diketahui: potongan pendek berarti EOF
     if not words:
         raise RuntimeError("Transkrip kosong: tidak ada ucapan yang terdeteksi di video ini.")
-    return {"engine": f"faster-whisper:{name}", "words": words, "segments": segments, "language": info.language}
+    return {"engine": f"faster-whisper:{name}", "words": words, "segments": segments,
+            "language": detected or lang}
